@@ -34,7 +34,7 @@
   // parameters used by world.js (fish: count/radius/y/speed/dir, manta: radius/y/speed/size/phase,
   // jelly: count/spread/y)
   const SPAWN_DEFS = {
-    fish: { label: '鱼群', color: '#ffd86e', radius: 3, count: 4, fields: [['数量', 4, 10, 1, 4000], ['半径', 3, 0.5, 1, 120], ['高度 y', 1, 1, -60, 10], ['速度', 5, 0.01, 0, 1], ['方向', 6, 0.1, -3, 3]], make: (x, z) => [+x.toFixed(1), -30, +z.toFixed(1), 15, 400, 0.3, 1] },
+    fish: { label: '鱼群', color: '#ffd86e', radius: 3, count: 4, fields: [['数量', 4, 10, 1, 4000], ['半径', 3, 0.5, 1, 120], ['高度 y', 1, 1, -60, 10], ['大小', 5, 0.05, 0.05, 3], ['速度', 6, 0.1, -3, 3], ['鱼种 0蓝刀/1鲢/2鳙/3草/4青/5鳜/6翘嘴', 8, 1, 0, 6]], make: (x, z) => [+x.toFixed(1), -30, +z.toFixed(1), 15, 400, 0.3, 1, 0.42, 0] },
     mantas: { label: '蝠鲼', color: '#b48cff', radius: 3, count: null, fields: [['半径', 3, 0.5, 1, 120], ['高度 y', 1, 1, -60, 10], ['速度', 5, 0.005, -0.5, 0.5], ['大小', 6, 0.1, 0.2, 12], ['相位', 4, 0.1, 0, 6.3]], make: (x, z) => [+x.toFixed(1), -25, +z.toFixed(1), 14, 3.0, 0.08, 3.6, 0.1] },
     jellies: { label: '水母群', color: '#ff9ad5', radius: 4, count: 3, fields: [['数量', 3, 1, 1, 60], ['扩散', 4, 0.5, 1, 80], ['高度 y', 1, 1, -60, 10]], make: (x, z) => [+x.toFixed(1), -24, +z.toFixed(1), 6, 11] },
   };

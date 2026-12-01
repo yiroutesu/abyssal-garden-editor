@@ -50,9 +50,17 @@ const ZS = [[-58, 8, 30, 1], [0, 0, 30, 0.7], [6, 84, 36, 0.9], [4, -88, 22, 0.6
 const GARDENS = [[-68, -6, 9, 260], [-66, 6, 7, 160], [16, 72, 7, 200], [-6, 74, 6, 120], [-13, -2, 6, 80], [8, -88, 8, 160], [44, 12, 7, 120], [-62, 22, 6, 140], [-47, 40, 6, 140], [-30, 47, 6, 120], [-12, 48, 5, 100], [14, 28, 6, 140], [28, 45, 6, 120], [-36, -76, 6, 130], [-49, -58, 6, 130], [-58, -38, 6, 120]];
 
 // ---------------------------------------------------------------- editable creature spawns
-// fish school: cx, cy, cz, orbit radius, count, speed, direction
-const FISH_SCHOOLS = [[-2, -36, -10, 15, 520, 0.3, 1, 0.945], [8, -30, -70, 22, 420, 0.32, -1], [48, -30, 14, 18, 360, 0.3, 1], [-58, -30, -8, 11, 420, 0.28, -1, 0.3], [8, -36, 84, 16, 320, 0.28, 1],
-  [-90, -28, -70, 25, 300, 0.3, 1], [95, -30, 70, 25, 300, 0.3, -1], [0, -22, 20, 30, 380, 0.34, -1], [-30, -30, -100, 18, 300, 0.3, 1], [16, -36, 30, 12, 300, 0.3, 1], [-48, -34, -58, 12, 300, 0.3, -1], [-45, -35, 38, 14, 320, 0.3, 1]];
+// fish school: cx, cy, cz, orbit radius, count, body scale, direction, seed, species
+// species: 0 蓝刀, 1 鲢鱼, 2 鳙鱼, 3 草鱼, 4 青鱼, 5 鳜鱼, 6 翘嘴
+const FISH_SCHOOLS = [
+  [-2, -36, -10, 15, 520, .22, 1, .945, 0], [8, -30, -70, 22, 420, .22, -1, .30, 0],
+  [95, -22, 70, 25, 300, .22, -1, .52, 0], [-90, -24, -70, 25, 280, .22, 1, .74, 0],
+  [48, -24, 14, 18, 90, .45, 1, .11, 1], [0, -20, 20, 30, 80, .45, -1, .37, 1], [-70, -18, 30, 20, 70, .45, 1, .64, 1],
+  [8, -22, 84, 16, 60, .55, 1, .61, 2], [-30, -24, -100, 18, 50, .55, 1, .83, 2], [70, -26, -50, 16, 45, .55, -1, .27, 2],
+  [16, -32, 30, 12, 40, .55, 1, .29, 3], [-45, -33, 38, 14, 45, .55, -1, .47, 3], [30, -30, -20, 16, 40, .55, 1, .91, 3],
+  [-58, -34, -8, 11, 30, .62, -1, .30, 4], [42, -36, -46, 9, 22, .62, 1, .55, 4], [-20, -37, 96, 10, 24, .62, -1, .77, 4],
+  [-24, -34, 62, 8, 8, .45, 1, .66, 5], [66, -33, -22, 7, 6, .45, -1, .19, 5], [-84, -35, 8, 7, 6, .45, 1, .43, 5],
+  [2, -8, 6, 26, 70, .48, 1, .41, 6], [-20, -8, -40, 30, 60, .48, -1, .88, 6], [60, -7, 46, 22, 50, .48, 1, .23, 6]];
 // manta path: cx, cy, cz, orbit radius, phase, speed, size, wobble
 const MANTA_PATHS = [[1, -28, 3.5, 14, 3.012, 0.085, 3.6, 0.1], [49, -31, 24.5, 5, 0.029, -0.08, 3.7, 0.4], [0, -14, -80, 34, 0.3, 0.06, 5.2, 0.7], [-50, -18, 20, 26, 5, -0.075, 3.8, 0.55], [10, -16, 86, 26, 2.2, 0.07, 4.4, 0.85], [20, -11, -20, 46, 4.2, -0.045, 5.6, 0.25]];
 // jellyfish swarm: cx, cy, cz, count, spread
@@ -223,6 +231,97 @@ function makeWorld(D, T, flyPts, POSES) {
   for (let i = 0; i < 15000; i++) {
     const a = rnd() * TAU, r = sqrt(rnd()) * 170, x = cos(a) * r, z = sin(a) * r;
     if (rnd() < kelpDens(x, z) * CFG.kelp) tryColumn(x, z, zoneP(x, z) > 0.5 && rnd() < 0.5 ? 1 : rnd() < 0.03 ? 2 : 0);
+  }
+
+  // --- named submerged plants: 苦草 / 金鱼藻 / 狐尾藻 / 眼子菜 / 睡莲 / 浮萍
+  const absorbCol = (x, y, z, h, k = 0.06) => {
+    const hx = round((x - OX) / VS / 2), hz = round((z - OZ) / VS / 2);
+    for (let hy = floor((y - OY) / VS / 2); hy <= floor((y + h - OY) / VS / 2); hy++)
+      if (hy >= 0 && hy < NY / 2 && hx > 0 && hx < NX / 2 - 1 && hz > 0 && hz < NZ / 2 - 1) kelpAbs[hx + NX / 2 * (hy + NY / 2 * hz)] += k;
+  };
+  const sprout = (x, y, z, kind, dens = 1) => {
+    const sc = CFG.kelpSize;
+    if (kind === 0) {                       // 苦草：白色匍匐茎上抽出成片的长带状叶
+      const n = floor((10 + rnd() * 10) * dens);
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * TAU, r = sqrt(rnd()) * 0.5 * sc, L = rr(1.0, 2.6) * sc;
+        leaf(big, x + cos(a) * r, y, z + sin(a) * r, L, a, rr(0.08, 0.42), L * rr(0.03, 0.05), 0, 8, rnd(), rnd(), rr(0.6, 1.25));
+      }
+      absorbCol(x, y, z, 2.6 * sc);
+    } else if (kind === 1 || kind === 2) {  // 金鱼藻 / 狐尾藻：细茎上密轮生，整株随水漂摆
+      const H = rr(kind === 1 ? 0.6 : 1.2, kind === 1 ? 1.7 : 2.7) * sc;
+      const ph = rnd() * TAU, lx = cos(ph) * rr(0, 0.25), lz = sin(ph) * rr(0, 0.25);
+      const wh = kind === 1 ? 7 : 5, nw = max(3, floor(H / (kind === 1 ? 0.075 : 0.085)));
+      for (let w = 0; w < nw; w++) {
+        const t = (w + 0.5) / nw, h = t * H, px = x + lx * h, pz = z + lz * h;
+        for (let k = 0; k < wh; k++) {
+          const a = k * TAU / wh + w * 1.1 + rr(-0.2, 0.2);
+          const L = rr(0.08, 0.2) * sc * (kind === 1 ? 1 : 1.4);
+          leaf(big, px, y + h, pz, L, a, rr(1.15, 1.5), L * rr(0.06, 0.1), h, kind === 1 ? 9 : 10, rnd(), kind === 1 ? rnd() : rnd() * 0.85, rr(0.25, 0.6));
+        }
+      }
+      absorbCol(x, y, z, H, 0.05);
+    } else if (kind === 3) {                // 眼子菜：线形沉水叶，花梗把穗状花序顶出水面
+      const n = floor((7 + rnd() * 6) * dens);
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * TAU, r = rnd() * 0.3 * sc, L = rr(0.8, 1.6) * sc;
+        leaf(big, x + cos(a) * r, y, z + sin(a) * r, L, a, rr(0.1, 0.55), L * rr(0.035, 0.06), 0, 11, rnd(), rnd(), rr(0.5, 1.05));
+      }
+      const up = -0.18 - y;
+      if (up > 0.9) {
+        for (let i = 0; i < 7; i++) { const h = (i + 1) / 7 * up; leaf(big, x, y + h, z, rr(0.05, 0.09), rnd() * TAU, 1.5, 0.01, h, 11, rnd(), rnd(), 0.08); }
+        leaf(big, x, -0.12, z, 0.09, rnd() * TAU, 1.1, 0.018, up, 14, rnd(), rnd(), 0.05);
+      }
+    } else if (kind === 4) {                // 睡莲：平浮在水面的圆叶
+      const n = 3 + (rnd() * 4 | 0);
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * TAU, r = sqrt(rnd()) * 1.0 * sc;
+        leaf(big, x + cos(a) * r, -0.07, z + sin(a) * r, rr(0.22, 0.4) * sc, rnd() * TAU, 1.54, 0.34 * sc, 0, 12, rnd(), rnd(), 0.04);
+      }
+      if (rnd() < 0.45) leaf(big, x, -0.06, z, 0.1, rnd() * TAU, 1.15, 0.06, 0, 14, rnd(), rnd(), 0.06);
+    } else {                                // 浮萍：水面上的一小片绿色叶状体
+      const n = floor((24 + rnd() * 26) * dens);
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * TAU, r = sqrt(rnd()) * 0.9 * sc;
+        leaf(small, x + cos(a) * r, -0.05, z + sin(a) * r, rr(0.015, 0.04), rnd() * TAU, 1.55, rr(0.018, 0.04), 0, 13, rnd(), rnd(), 0.02);
+      }
+    }
+  };
+  const plantAt = (x, z, kind) => {
+    if (hypot(x, z) > 174) return;
+    const f = floorsAt(x, z); if (!f.length) return;
+    const y = f[0], depth = -y;
+    if (depth < 0.5 || f[1] < depth * 0.75 + 0.3) return;      // 必须上有开阔水体
+    if (grad(x, y, z)[1] < 0.5) return;
+    if (kind === 4 || kind === 5) { if (depth < 0.9 || depth > 7) return; }        // 浮叶只在静水浅湾
+    else if (kind === 0 || kind === 3) { if (depth < 0.6 || depth > 44) return; }
+    else if (depth < 1.2 || depth > 46) return;
+    if (flyPts.some((p) => hypot(x - p[0], z - p[2]) < 4.5)) return;
+    const key = floor(x / 2.3) * 4096 + floor(z / 2.3); if (occ.has(key)) return;
+    occ.add(key);
+    sprout(x, y - 0.04, z, kind);
+  };
+  // hand-placed patches framing the viewpoints: x, z, kind
+  rseed(6);
+  for (const p of [[...rel(0, 9, 4.6), 0], [...rel(0, 12.5, 5.8), 0], [...rel(0, 15, -5.5), 3], [...rel(0, 10, 2.6), 4], [...rel(0, 13, -2.5), 1],
+    [...rel(5, 7.5, 5.5), 1], [...rel(5, 10, -6.5), 2], [...rel(5, 13, 3.5), 0], [...rel(3, 8.5, -4.5), 1], [...rel(3, 12, 5), 2],
+    [...rel(2, 7, 5), 3], [...rel(2, 10.5, -6), 0], [...rel(2, 14, 2.5), 4], [...rel(4, 8, -5), 1], [...rel(4, 11, 6), 2],
+    [...rel(0, 11, 8), 0], [...rel(0, 16, 9), 0], [...rel(0, 20, 3), 0], [...rel(0, 18, -8), 0], [...rel(0, 22, -6), 2], [...rel(0, 24, 4), 1],
+    [...rel(5, 9, 4), 0], [...rel(5, 14, -3), 2], [...rel(5, 17, 7), 0], [...rel(5, 20, -8), 1],
+    [-46, 52, 4], [63, -18, 5], [12, -58, 4], [-70, -42, 5], [24, 62, 0], [-6, 96, 3], [20, 96, 1], [-10, 70, 2]]) plantAt(p[0], p[1], p[2]);
+  // scattered into every corner
+  rseed(8);
+  for (let i = 0; i < 26000 * CFG.ground; i++) {
+    const a = rnd() * TAU, r = sqrt(rnd()) * 172, x = cos(a) * r, z = sin(a) * r, u = rnd();
+    plantAt(x, z, u < 0.24 ? 0 : u < 0.44 ? 1 : u < 0.62 ? 2 : u < 0.78 ? 3 : u < 0.93 ? 4 : 5);
+  }
+  // 金鱼藻没有真正的根：一小部分整株悬浮在水层中间
+  rseed(9);
+  for (let i = 0; i < 90; i++) {
+    const a = rnd() * TAU, r = sqrt(rnd()) * 150, x = cos(a) * r, z = sin(a) * r;
+    const f = floorsAt(x, z); if (!f.length) continue;
+    const y0 = f[0], h = -y0 - 1.2; if (h < 3) continue;
+    sprout(x, y0 + rr(1.2, min(h, 7)), z, rnd() < 0.5 ? 1 : 2, 0.7);
   }
 
   // --- clusters of ribbon leaves on the ground
@@ -410,11 +509,21 @@ function makeWorld(D, T, flyPts, POSES) {
     gm[o] = magAt(x, z) * 255; gm[o + 2] = zoneP(x, z) * 255; gm[o + 3] = sstep(0.42, 0.6, fbm(x * 0.04, 3, z * 0.04, 3)) * 255;
   }
 
-  // --- fish schools + mantas
-  const fish = [];
+  // --- fish schools + mantas: instances are grouped by species so each group can use its own mesh
+  const fish = [], fishGroups = [];
   rseed(14);
-  const SCH = FISH_SCHOOLS;
-  for (const s of SCH) { const ss = s[7] === undefined ? rnd() : s[7]; for (let i = 0; i < s[4]; i++) fish.push(s[0], s[1], s[2], s[3], rnd(), s[6] * 1.9 / s[3], s[5], ss); }
+  // older saved schools carry no species field: spread those over the seven species round-robin
+  const sch = FISH_SCHOOLS.map((s, i) => [s, s[8] === undefined ? i % 7 : clamp(s[8] | 0, 0, 6)]);
+  for (let sp = 0; sp < 7; sp++) {
+    const st = fish.length / 12;
+    for (const [s, k] of sch) {
+      if (k !== sp) continue;
+      const ss = s[7] === undefined ? rnd() : s[7];
+      for (let i = 0; i < s[4]; i++) fish.push(s[0], s[1], s[2], s[3], rnd(), s[6] * 1.9 / s[3], s[5], ss, sp, 0, 0, 0);
+    }
+    const n = fish.length / 12 - st;
+    if (n) fishGroups.push([sp, st, n]);
+  }
   const mantas = [];
   for (const m of MANTA_PATHS) mantas.push(...m);
 
@@ -447,7 +556,7 @@ function makeWorld(D, T, flyPts, POSES) {
     for (let c = 0; c < nCells; c++) { const a = L[c]; for (let i = 0; i < a.length; i += 12) { for (let j = 0; j < 12; j++) data[k++] = a[i + j]; lo[c] = min(lo[c], a[i + 1] - 3); hi[c] = max(hi[c], a[i + 1] + 3); } }
     return { data, n, start, lo, hi };
   };
-  return { gy, glints: new Float32Array(glints), chunks: chunks.map(packC), props: props.map(packC), big: pack(big), bigF: pack(big, 2, 1.5), small: pack(small), solids: { data: new Float32Array(sol.data), ranges: sol.ranges }, bubbles: new Float32Array(bubbles), volD, gm, fish: new Float32Array(fish), mantas: new Float32Array(mantas), jellies: new Float32Array(jellies), snow };
+  return { gy, glints: new Float32Array(glints), chunks: chunks.map(packC), props: props.map(packC), big: pack(big), bigF: pack(big, 2, 1.5), small: pack(small), solids: { data: new Float32Array(sol.data), ranges: sol.ranges }, bubbles: new Float32Array(bubbles), volD, gm, fish: new Float32Array(fish), fishGroups, mantas: new Float32Array(mantas), jellies: new Float32Array(jellies), snow };
 }
 const fract = (x) => x - floor(x);
 
@@ -788,6 +897,33 @@ function meshFish() {
   m.tri(a, b, c); m.tri(a, c, d);
   return m;
 }
+// generic fish: rings from nose (+x) to tail base (-x), plus a caudal fin and optional dorsal/anal fins
+function meshFishForm(X, H, Wd, tail, dorsal, anal) {
+  const m = new Mesh(), K = X.length, rings = [];
+  for (let i = 0; i < K; i++) { const r = []; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; r.push(m.v(X[i], sin(a) * H[i], cos(a) * Wd[i])); } rings.push(r); }
+  for (let i = 0; i < K - 1; i++) for (let k = 0; k < 8; k++) { const k2 = (k + 1) % 8; m.quad(rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k2]); }
+  const tb = X[K - 1];
+  const a = m.v(tb, 0, 0), b = m.v(tb - tail[0], tail[1], 0), c = m.v(tb - tail[0] * .55, 0, 0), d = m.v(tb - tail[0], -tail[1], 0);
+  m.tri(a, b, c); m.tri(a, c, d);
+  if (dorsal) {
+    const p0 = m.v(X[dorsal[0]], H[dorsal[0]] * .92, 0), p1 = m.v(X[dorsal[1]], H[dorsal[1]] * .92, 0), p2 = m.v((X[dorsal[0]] + X[dorsal[1]]) * .5, dorsal[2], 0);
+    m.tri(p0, p1, p2);
+    const q0 = m.v(X[anal], -H[anal] * .9, 0), q1 = m.v(X[anal + 1], -H[anal + 1] * .9, 0), q2 = m.v((X[anal] + X[anal + 1]) * .5, -H[anal] * 1.7, 0);
+    m.tri(q0, q1, q2);
+  }
+  return m;
+}
+// 0 蓝刀, 1 鲢鱼, 2 鳙鱼, 3 草鱼, 4 青鱼, 5 鳜鱼, 6 翘嘴
+const FISH_FORMS = [
+  [[.42, .28, .05, -.20, -.30], [.012, .09, .12, .07, .03], [.010, .035, .045, .025, .012], [.17, .13], [1, 2, .19], 3],
+  [[.55, .35, .05, -.28, -.40], [.020, .20, .27, .14, .05], [.020, .070, .095, .050, .020], [.30, .22], [1, 3, .38], 3],
+  [[.60, .42, .12, -.25, -.38], [.035, .24, .31, .15, .06], [.032, .095, .120, .060, .025], [.28, .24], [1, 3, .42], 3],
+  [[.50, .30, .00, -.30, -.42], [.028, .125, .150, .090, .040], [.028, .080, .100, .055, .020], [.26, .19], [1, 3, .26], 3],
+  [[.50, .30, .00, -.32, -.44], [.030, .135, .160, .095, .042], [.032, .090, .110, .058, .022], [.26, .19], [1, 3, .26], 3],
+  [[.45, .25, .00, -.22, -.32], [.020, .175, .235, .115, .048], [.012, .048, .060, .030, .012], [.19, .20], [1, 3, .34], 3],
+  [[.60, .35, .00, -.35, -.50], [.012, .080, .110, .058, .028], [.010, .032, .042, .024, .011], [.24, .17], [1, 3, .22], 3]
+];
+function meshFishKind(k) { const f = FISH_FORMS[k]; return meshFishForm(f[0], f[1], f[2], f[3], f[4], f[5]); }
 // jellyfish: moon jelly — flat glassy bell, four amber horseshoe gonads, a fringe of short rim
 // tentacles and four long frilly oral arms.
 // aux (normal.w, kept inside [-1,1]) encodes the parts: 0..1 = bell profile, -0.06 = gonads,

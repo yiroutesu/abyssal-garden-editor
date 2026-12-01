@@ -1,23 +1,25 @@
 @echo off
 setlocal
-cd /d "%~dp0source"
+cd /d "%~dp0"
 
 where node >nul 2>nul
 if errorlevel 1 goto nonode
 
-if not exist "node_modules\esbuild" (
+if not exist "source\node_modules\esbuild" (
   echo Installing dependencies...
-  call npm install
+  call npm --prefix source install
   if errorlevel 1 goto noinstall
 )
 
 echo.
 echo   Editor URL is printed on the line below (port 8765, or the next free one).
 echo   Saves rebuild abyssal-garden\index.html automatically.
-echo   Close this window to stop the server.
+echo   Closing this window stops the server.
 echo.
 
-call npm run edit
+rem Run node directly, not through npm: an orphaned npm child keeps the server
+rem alive after this window is closed.
+node editor/serve.mjs
 echo.
 echo Server stopped.
 pause

@@ -452,6 +452,20 @@ fn pal(h: f32) -> vec3f {
     case 4 { col = mix(vec3f(.30, .15, .02), vec3f(.42, .25, .04), s1); pr = vec4f(.2, 1., .1, 0.); spc = vec3f(1., .85, .5); shp = vec2f(.5, .4); wav = 1.8; }
     case 5 { col = mix(vec3f(.85, .05, .40), vec3f(.60, .10, .80), step(.7, s1)); col = mix(col, vec3f(.95, .25, .55), step(.75, s2)); pr = vec4f(.22, .8, 0., .30); spc = vec3f(1., .35, .8); shp = vec2f(.6, .6); fls = 2.; }
     case 6 { col = mix(vec3f(.80, .16, .16), vec3f(.92, .36, .42), s1); pr = vec4f(.06, 1., 0., .10); spc = vec3f(1., .5, .5); shp = vec2f(.4, .3); wav = 2.; }
+    // 8 苦草: long flat yellow-green ribbons
+    case 8 { col = mix(vec3f(.09, .32, .11), vec3f(.20, .46, .16), s1); pr = vec4f(.09, .95, .05, .04); spc = vec3f(.45, 1., .5); shp = vec2f(1.1, .26); wav = 1.15; }
+    // 9 金鱼藻: dark bristly whorls, no roots
+    case 9 { col = mix(vec3f(.04, .21, .10), vec3f(.08, .29, .13), s1); pr = vec4f(.07, .85, 0., 0.); spc = vec3f(.4, 1., .55); shp = vec2f(.3, .5); wav = .8; }
+    // 10 狐尾藻: feathery whorls with rust-coloured tips
+    case 10 { col = mix(vec3f(.08, .26, .10), vec3f(.30, .18, .08), step(.68, s2)); pr = vec4f(.10, .88, .10, 0.); spc = vec3f(.8, 1., .45); shp = vec2f(.34, .5); wav = 2.3; }
+    // 11 眼子菜: linear olive leaves
+    case 11 { col = mix(vec3f(.10, .25, .10), vec3f(.19, .33, .12), s1); pr = vec4f(.11, .92, .10, .02); spc = vec3f(.6, 1., .55); shp = vec2f(.85, .3); wav = 1.25; }
+    // 12 睡莲浮叶: broad pads lying on the surface
+    case 12 { col = mix(vec3f(.09, .29, .09), vec3f(.17, .38, .12), s1); pr = vec4f(.04, .70, .05, 0.); spc = vec3f(.4, 1., .45); shp = vec2f(1.35, .20); wav = .12; fls = .25; }
+    // 13 浮萍: pinhead rafts
+    case 13 { col = mix(vec3f(.12, .37, .10), vec3f(.22, .48, .14), s1); pr = vec4f(.05, .78, .05, 0.); spc = vec3f(.4, 1., .4); shp = vec2f(1.2, .45); wav = .3; fls = .3; }
+    // 14 水面花: pale bloom lifted out of the water
+    case 14 { col = mix(vec3f(.90, .88, .60), vec3f(.97, .82, .48), s1); pr = vec4f(.05, 1., .10, .32); spc = vec3f(1., .95, .6); shp = vec2f(.7, .5); wav = .5; fls = .6; }
     default { col = mix(vec3f(.05, .40, .36), vec3f(.10, .52, .58), s1); pr = vec4f(.1, .9, .2, .04); spc = vec3f(.3, 1., .9); shp = vec2f(.6, .5); }
   }
   pr.x = step(hs(s1 * 91.7 + s2 * 37.1 + i.b.x), pr.x);
@@ -662,6 +676,54 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   c += E * pow(sat(dot(n, normalize(V + L))), 30.) * .5 * (.3 + ca);
   let sky = amb(i.wp, vec3f(0., 1., 0.), vv.g, z);
   c += alb * sky * ca * .45 * (1. - top) + sky * pow(1. - ndv, 3.) * .35;
+  return fin(fog(c, i.wp, z));
+}
+`;
+// fish: one instance carries its school orbit (a), phase/scale/seed (b) and the species id (c)
+const W_FISH = S_B + /*wgsl*/`
+struct FI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) a: vec4f, @location(3) b: vec4f, @location(4) c: vec4f };
+struct FO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) op: vec3f, @location(3) @interpolate(flat) sd: f32, @location(4) lt: f32, @location(5) @interpolate(flat) sp: f32 };
+@vertex fn vsFish(i: FI) -> FO {
+  var o: FO;
+  let s = i.b.x; let h = vec3f(hs(s), hs(s + .37), hs(s + .71));
+  let R = i.a.w; let t = g.cam.w;
+  let ta = t * i.b.y + i.b.w * 6.3 + (h.x - .5) * (26. / R);
+  let ph = i.b.w * 17.;
+  let P = i.a.xyz + vec3f(R * cos(ta), 2.2 * sin(3. * ta + ph), R * .6 * sin(ta));
+  let T = normalize(vec3f(-R * sin(ta), 6.6 * cos(3. * ta + ph), R * .6 * cos(ta))) * sign(i.b.y);
+  let S = normalize(cross(vec3f(0., 1., 0.), T)); let Up = cross(T, S);
+  let off = S * ((h.y - .5) * 5. + sin(t * .6 + s * 40.) * .5) + Up * ((h.z - .5) * 3.2 + cos(t * .5 + s * 31.) * .4);
+  var l = i.p * i.b.z * (.75 + .5 * h.z);
+  l.z += sin(t * 9. + s * 50. + l.x * 5.) * .22 * (.25 * i.b.z - l.x);
+  let w = P + off + T * l.x + Up * l.y + S * l.z;
+  o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = T * i.n.x + Up * i.n.y + S * i.n.z; o.op = i.p; o.sd = s;
+  o.lt = shadow1(w); o.sp = i.c.x;
+  return o;
+}
+@fragment fn fsFish(i: FO) -> @location(0) vec4f {
+  let n = normalize(i.n); let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
+  let z = zone(i.wp); let vv = vol(i.wp);
+  let sp = i32(i.sp + .5);
+  // 0 蓝刀, 1 鲢鱼, 2 鳙鱼, 3 草鱼, 4 青鱼, 5 鳜鱼, 6 翘嘴
+  var alb = vec3f(.55, .62, .66);
+  if (sp == 1) { alb = vec3f(.62, .66, .68); }
+  else if (sp == 2) { alb = vec3f(.30, .32, .32); }
+  else if (sp == 3) { alb = vec3f(.42, .38, .25); }
+  else if (sp == 4) { alb = vec3f(.12, .14, .17); }
+  else if (sp == 5) { alb = vec3f(.34, .27, .16); }
+  let up = sat(i.op.y * 3.2 + .5);
+  alb = mix(alb * 1.3, alb * .70, up);
+  if (sp == 5) {                       // 鳜鱼: dark blotches in an olive coat
+    let q = floor(i.op * vec3f(7., 9., 7.) + i.sd * 5.);
+    alb = mix(alb, vec3f(.08, .07, .05), step(.55, hs(q.x * 13.1 + q.y * 7.7 + q.z * 3.3)) * .85);
+  }
+  if (sp == 0 || sp == 1 || sp == 6) { // silver fish flash along the flank
+    alb += vec3f(.22, .25, .26) * pow(1. - sat(dot(n, V)), 3.);
+  }
+  alb = mix(alb, vec3f(.95, .8, .3), step(.90, fract(i.sd * 7.7)) * .35);
+  let E = sunE(i.wp.y, z) * i.lt;
+  var c = alb * (E * (.25 + .75 * sat(dot(n, L))) + amb(i.wp, n, vv.g, z) * 1.3);
+  c += E * pow(sat(dot(n, normalize(V + L))), 24.) * 1.6 + vec3f(.3, .6, .7) * pow(1. - sat(dot(n, V)), 3.) * .25 * vv.g;
   return fin(fog(c, i.wp, z));
 }
 `;

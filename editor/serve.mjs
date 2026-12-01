@@ -7,7 +7,7 @@
 import { createServer } from 'node:http';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,7 +37,7 @@ const build = () => (queue = queue.then(() => new Promise((resolve) => {
 const server = createServer(async (req, res) => {
   if (req.url === '/__ping' || req.url === '/api/ping') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ app: APP, root, port: server.address()?.port ?? null }));
+    res.end(JSON.stringify({ app: APP, root, port: server.address()?.port ?? null, pid: process.pid }));
     return;
   }
   if (req.method === 'POST' && req.url === '/api/save') {
@@ -89,29 +89,61 @@ const probe = async (port) => {
   return null;
 };
 
-const announce = async (port, reused) => {
+const announce = async (port, tookOver) => {
   const url = `http://127.0.0.1:${port}/editor/`;
   await writeFile(urlFile, url + '\n');
-  console.log(`${APP}: ${url}${reused ? '  (已有一个实例在跑，直接复用)' : '  (saving rebuilds index.html)'}`);
+  console.log(`${APP}: ${url}${tookOver ? '  (已接管上次残留的实例)' : '  (saving rebuilds index.html)'}`);
   console.log(`URL=${url}`);
   // 端口已经在监听后再开浏览器，避免浏览器撞上 connection refused
   if (!process.env.NO_OPEN && process.platform === 'win32') spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
 };
 
+// 端口在 ms 内是否彻底空出来（接管旧实例后等它退出）
+const waitFree = async (port, ms) => {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    if (!(await listening('127.0.0.1', port)) && !(await listening('::1', port))) return true;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  return false;
+};
+
 const start = async (port, left) => {
   if (await listening('127.0.0.1', port) || await listening('::1', port)) {
-    if (await probe(port)) { await announce(port, true); return; }
+    const meta = await probe(port);
+    // 上次启动后忘了关、还挂在后台的实例：结束它，保证「关窗口 = 服务停止」成立
+    if (meta && meta.pid && meta.pid !== process.pid) {
+      try { process.kill(meta.pid); } catch { /* 已经退出 */ }
+      if (await waitFree(port, 3000)) return listenOn(port, left, true);
+    }
     if (left > 0) return start(port + 1, left - 1);
     console.error(`port ${port} 被其他程序占用（不是编辑器服务），请释放端口或设置 EDIT_PORT 环境变量`);
     process.exit(1);
   }
+  listenOn(port, left, false);
+};
 
+const listenOn = (port, left, tookOver) => {
   server.once('error', (e) => {
     if (e.code === 'EADDRINUSE' && left > 0) return start(port + 1, left - 1);
     console.error(e.message);
     process.exit(1);
   });
-  server.listen(port, '127.0.0.1', () => announce(port, false));
+  server.listen(port, '127.0.0.1', () => announce(port, tookOver));
 };
+
+// 关闭窗口 / Ctrl+C 时收尾：停服务并清掉 .dev-url
+const shutdown = async () => {
+  const port = server.address()?.port;
+  if (port) {
+    try {
+      const recorded = (await readFile(urlFile, 'utf8')).trim();
+      if (recorded === `http://127.0.0.1:${port}/editor/`) await rm(urlFile, { force: true });
+    } catch { /* 文件不存在就算了 */ }
+  }
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 500).unref();
+};
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, shutdown);
 
 start(Number(process.env.EDIT_PORT) || 8765, 10);
