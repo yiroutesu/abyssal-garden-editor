@@ -87,6 +87,7 @@ It serves <http://127.0.0.1:8765/editor/> and opens the page. The 2D preview is 
 - **Tools:** select, pan, rock mass, arch, tunnel, clearing, object, wall line, zone and creature spawn. Objects are placed by dragging, and the drag direction sets their facing.
 - **Layers:** the right panel hides whole categories (terrain, zones, spawns, objects, grid); the eye on a palette entry hides just that one type.
 - **Batch sliders:** charophyte density and size, ground cover, rocks and corals, and the procedural reef (coverage, height, outer cliff).
+- **Water light:** default and purple-grotto tints, water clarity and light penetration (saved in `world.json`).
 - **Save** writes `editor/world.json` and rebuilds `index.html` for you.
 
 | File | What's inside |
@@ -102,7 +103,7 @@ It serves <http://127.0.0.1:8765/editor/> and opens the page. The 2D preview is 
 
 Some easy first tweaks:
 
-- **Water color:** `WCOL` (blue-green water) and `PCOL` (purple grotto) near the top of the shared scene code in `shaders.js`
+- **Water color:** the editor's 水体光照 section sets the default and purple-grotto tints (saved in `world.json`); the fallbacks are `WCOL` / `PCOL` in `shaders.js`
 - **Sunlight color:** `SUNC` right next to them
 - **Brightness and light rays:** `EXPO` and `RAYS` in `main.js`
 - **Swimming speed:** search for `26 : 7` in `main.js` (fast speed : normal speed)

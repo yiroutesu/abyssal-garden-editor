@@ -223,14 +223,27 @@ const WK = array<vec3f, 10>(vec3f(1., 2., 1.), vec3f(-2., 1., .9), vec3f(3., 1.,
 }
 `;
 
+// water tints from the editor: world.json holds sRGB hex, the shaders want linear values
+const wLin = (h, d) => {
+  if (!/^#[0-9a-f]{6}$/i.test(h || '')) return d;
+  return [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+};
+const wvec = (a) => `vec3f(${a.map((v) => +v.toFixed(4)).join(', ')})`;
+const WCOL_L = wLin(typeof WORLD_EDIT !== 'undefined' && WORLD_EDIT.cfg && WORLD_EDIT.cfg.water, [.16, .58, .90]);
+const PCOL_L = wLin(typeof WORLD_EDIT !== 'undefined' && WORLD_EDIT.cfg && WORLD_EDIT.cfg.pinkWater, [.58, .66, .98]);
+// clarity divides the water attenuation, light penetration divides the depth extinction
+const wnum = (v, d, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+const WCLR = +(1 / wnum(typeof WORLD_EDIT !== 'undefined' && WORLD_EDIT.cfg && WORLD_EDIT.cfg.clarity, 1, .2, 3)).toFixed(4);
+const WLP = +(1 / wnum(typeof WORLD_EDIT !== 'undefined' && WORLD_EDIT.cfg && WORLD_EDIT.cfg.lightPen, 1, .5, 2.5)).toFixed(4);
+
 // ---------------------------------------------------------------- shared scene code
 const S_G = /*wgsl*/`
 struct G { vp: mat4x4f, sm: mat4x4f, cam: vec4f, right: vec4f, up: vec4f, fwd: vec4f, sun: vec4f, res: vec4f, mis: vec4f };
 const SIG = vec3f(.058, .0235, .0195);
 const KD = vec3f(.056, .0245, .0170);
-const WCOL = vec3f(.16, .58, .90);
+const WCOL = ${wvec(WCOL_L)};
 const KDZ = vec3f(.034, .023, .018);
-const PCOL = vec3f(.58, .66, .98);
+const PCOL = ${wvec(PCOL_L)};
 const SUNC = vec3f(1.7, 1.6, 1.45);
 const TAU = 6.2831853;
 const LOW = ${LV > 1};
@@ -238,12 +251,12 @@ fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }
 fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 fn ign(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(.06711056, .00583715)))); }
 fn hs(x: f32) -> f32 { return fract(sin(x * 127.1) * 43758.5453); }
-fn kd(z: f32) -> vec3f { return mix(KD, KDZ, z); }
-fn sg(z: f32) -> vec3f { return mix(SIG, vec3f(.034, .026, .022), z); }
+fn kd(z: f32) -> vec3f { return mix(KD, KDZ, z) * ${WLP}; }
+fn sg(z: f32) -> vec3f { return mix(SIG, vec3f(.034, .026, .022), z) * ${WCLR}; }
 fn fin(c: vec3f) -> vec4f { return vec4f(min(max(c, vec3f(0.)), vec3f(40.)), 1.); }
 const KDF = vec3f(.043, .045, .042);
 fn fogIn(ro: vec3f, rd: vec3f, d: f32, z: f32, sun: vec3f) -> vec3f {
-  let k = mix(KD, KDF, z);
+  let k = mix(KD, KDF, z) * ${WLP};
   let a = sg(z) - k * rd.y;
   let I = (1. - exp(-a * d)) / a;
   let mu = max(dot(rd, sun), 0.);
@@ -460,10 +473,6 @@ fn pal(h: f32) -> vec3f {
     case 10 { col = mix(vec3f(.08, .26, .10), vec3f(.30, .18, .08), step(.68, s2)); pr = vec4f(.10, .88, .10, 0.); spc = vec3f(.8, 1., .45); shp = vec2f(.34, .5); wav = 2.3; }
     // 11 眼子菜: linear olive leaves
     case 11 { col = mix(vec3f(.10, .25, .10), vec3f(.19, .33, .12), s1); pr = vec4f(.11, .92, .10, .02); spc = vec3f(.6, 1., .55); shp = vec2f(.85, .3); wav = 1.25; }
-    // 12 睡莲浮叶: broad pads lying on the surface
-    case 12 { col = mix(vec3f(.09, .29, .09), vec3f(.17, .38, .12), s1); pr = vec4f(.04, .70, .05, 0.); spc = vec3f(.4, 1., .45); shp = vec2f(1.35, .20); wav = .12; fls = .25; }
-    // 13 浮萍: pinhead rafts
-    case 13 { col = mix(vec3f(.12, .37, .10), vec3f(.22, .48, .14), s1); pr = vec4f(.05, .78, .05, 0.); spc = vec3f(.4, 1., .4); shp = vec2f(1.2, .45); wav = .3; fls = .3; }
     // 14 水面花: pale bloom lifted out of the water
     case 14 { col = mix(vec3f(.90, .88, .60), vec3f(.97, .82, .48), s1); pr = vec4f(.05, 1., .10, .32); spc = vec3f(1., .95, .6); shp = vec2f(.7, .5); wav = .5; fls = .6; }
     default { col = mix(vec3f(.05, .40, .36), vec3f(.10, .52, .58), s1); pr = vec4f(.1, .9, .2, .04); spc = vec3f(.3, 1., .9); shp = vec2f(.6, .5); }
@@ -507,7 +516,7 @@ struct GO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) @
   let z = zone(p);
   let lit = .3 + 1.8 * shadow1(p) * sunE(p.y, z).g;
   let e = b.z / sz;
-  o.col = pal(b.y) * (.12 + tw * 1.7) * lit * e * e * exp(-SIG.g * d) * ss(.4, 1.5, d) * 17.;
+  o.col = pal(b.y) * (.12 + tw * 1.7) * lit * e * e * exp(-sg(z).g * d) * ss(.4, 1.5, d) * 17.;
   return o;
 }
 @fragment fn fsGl(i: GO) -> @location(0) vec4f {
@@ -804,7 +813,7 @@ fn quad(i: u32) -> vec2f { return vec2f(f32(i & 1u), f32(i >> 1u)) * 2. - 1.; }
   var c = mix(lo, hi, ss(-.5, .8, i.uv.y + rim * .4)) * (.5 + 1.2 * rim) + E * hl * 1.6;
   var al = disc * sat(.03 + rim * rim * rim * .9 + hl);
   let v = i.wp - g.cam.xyz; let d = length(v);
-  let T = exp(-SIG.g * d) * ss(1.2, 3., d);
+  let T = exp(-sg(z).g * d) * ss(1.2, 3., d);
   c = c * T + fogIn(g.cam.xyz, v / d, d, z, g.sun.xyz) * (1. - T);
   al *= mix(.35, 1., T);
   return vec4f(min(max(c * al, vec3f(0.)), vec3f(20.)), al);
@@ -828,7 +837,7 @@ fn quad(i: u32) -> vec2f { return vec2f(f32(i & 1u), f32(i >> 1u)) * 2. - 1.; }
   let m = ss(1., .2, r);
   let z = zone(i.wp);
   let c = (sunE(i.wp.y, z) * i.pr.y * .8 + amb(i.wp, vec3f(0., 1., 0.), 1., z) * .3) * mix(vec3f(1.), vec3f(.7, 1., .9), i.pr.z);
-  return vec4f(min(max(c * m * m * i.pr.x * exp(-SIG.g * i.pr.w), vec3f(0.)), vec3f(8.)), 0.);
+  return vec4f(min(max(c * m * m * i.pr.x * exp(-sg(z).g * i.pr.w), vec3f(0.)), vec3f(8.)), 0.);
 }
 `;
 

@@ -233,7 +233,7 @@ function makeWorld(D, T, flyPts, POSES) {
     if (rnd() < kelpDens(x, z) * CFG.kelp) tryColumn(x, z, zoneP(x, z) > 0.5 && rnd() < 0.5 ? 1 : rnd() < 0.03 ? 2 : 0);
   }
 
-  // --- named submerged plants: 苦草 / 金鱼藻 / 狐尾藻 / 眼子菜 / 睡莲 / 浮萍
+  // --- named submerged plants: 苦草 / 金鱼藻 / 狐尾藻 / 眼子菜
   const absorbCol = (x, y, z, h, k = 0.06) => {
     const hx = round((x - OX) / VS / 2), hz = round((z - OZ) / VS / 2);
     for (let hy = floor((y - OY) / VS / 2); hy <= floor((y + h - OY) / VS / 2); hy++)
@@ -242,16 +242,16 @@ function makeWorld(D, T, flyPts, POSES) {
   const sprout = (x, y, z, kind, dens = 1) => {
     const sc = CFG.kelpSize;
     if (kind === 0) {                       // 苦草：白色匍匐茎上抽出成片的长带状叶
-      const n = floor((10 + rnd() * 10) * dens);
+      const n = floor((22 + rnd() * 18) * dens);
       for (let i = 0; i < n; i++) {
-        const a = rnd() * TAU, r = sqrt(rnd()) * 0.5 * sc, L = rr(1.0, 2.6) * sc;
+        const a = rnd() * TAU, r = sqrt(rnd()) * 0.7 * sc, L = rr(1.0, 2.9) * sc;
         leaf(big, x + cos(a) * r, y, z + sin(a) * r, L, a, rr(0.08, 0.42), L * rr(0.03, 0.05), 0, 8, rnd(), rnd(), rr(0.6, 1.25));
       }
-      absorbCol(x, y, z, 2.6 * sc);
+      absorbCol(x, y, z, 2.9 * sc);
     } else if (kind === 1 || kind === 2) {  // 金鱼藻 / 狐尾藻：细茎上密轮生，整株随水漂摆
       const H = rr(kind === 1 ? 0.6 : 1.2, kind === 1 ? 1.7 : 2.7) * sc;
       const ph = rnd() * TAU, lx = cos(ph) * rr(0, 0.25), lz = sin(ph) * rr(0, 0.25);
-      const wh = kind === 1 ? 7 : 5, nw = max(3, floor(H / (kind === 1 ? 0.075 : 0.085)));
+      const wh = kind === 1 ? 9 : 7, nw = max(4, floor(H / (kind === 1 ? 0.05 : 0.06)));
       for (let w = 0; w < nw; w++) {
         const t = (w + 0.5) / nw, h = t * H, px = x + lx * h, pz = z + lz * h;
         for (let k = 0; k < wh; k++) {
@@ -262,7 +262,7 @@ function makeWorld(D, T, flyPts, POSES) {
       }
       absorbCol(x, y, z, H, 0.05);
     } else if (kind === 3) {                // 眼子菜：线形沉水叶，花梗把穗状花序顶出水面
-      const n = floor((7 + rnd() * 6) * dens);
+      const n = floor((16 + rnd() * 12) * dens);
       for (let i = 0; i < n; i++) {
         const a = rnd() * TAU, r = rnd() * 0.3 * sc, L = rr(0.8, 1.6) * sc;
         leaf(big, x + cos(a) * r, y, z + sin(a) * r, L, a, rr(0.1, 0.55), L * rr(0.035, 0.06), 0, 11, rnd(), rnd(), rr(0.5, 1.05));
@@ -272,56 +272,33 @@ function makeWorld(D, T, flyPts, POSES) {
         for (let i = 0; i < 7; i++) { const h = (i + 1) / 7 * up; leaf(big, x, y + h, z, rr(0.05, 0.09), rnd() * TAU, 1.5, 0.01, h, 11, rnd(), rnd(), 0.08); }
         leaf(big, x, -0.12, z, 0.09, rnd() * TAU, 1.1, 0.018, up, 14, rnd(), rnd(), 0.05);
       }
-    } else if (kind === 4) {                // 睡莲：平浮在水面的圆叶
-      const n = 3 + (rnd() * 4 | 0);
-      for (let i = 0; i < n; i++) {
-        const a = rnd() * TAU, r = sqrt(rnd()) * 1.0 * sc;
-        leaf(big, x + cos(a) * r, -0.07, z + sin(a) * r, rr(0.22, 0.4) * sc, rnd() * TAU, 1.54, 0.34 * sc, 0, 12, rnd(), rnd(), 0.04);
-      }
-      if (rnd() < 0.45) leaf(big, x, -0.06, z, 0.1, rnd() * TAU, 1.15, 0.06, 0, 14, rnd(), rnd(), 0.06);
-    } else {                                // 浮萍：水面上的一小片绿色叶状体
-      const n = floor((24 + rnd() * 26) * dens);
-      for (let i = 0; i < n; i++) {
-        const a = rnd() * TAU, r = sqrt(rnd()) * 0.9 * sc;
-        leaf(small, x + cos(a) * r, -0.05, z + sin(a) * r, rr(0.015, 0.04), rnd() * TAU, 1.55, rr(0.018, 0.04), 0, 13, rnd(), rnd(), 0.02);
-      }
     }
   };
+  const pocc = new Set();
   const plantAt = (x, z, kind) => {
     if (hypot(x, z) > 174) return;
     const f = floorsAt(x, z); if (!f.length) return;
-    const y = f[0], depth = -y;
-    if (depth < 0.5 || f[1] < depth * 0.75 + 0.3) return;      // 必须上有开阔水体
+    const y = f[0];
+    if (f[1] < 0.8) return;                                     // 上方要有开阔水体，不嵌在岩石里
     if (grad(x, y, z)[1] < 0.5) return;
-    if (kind === 4 || kind === 5) { if (depth < 0.9 || depth > 7) return; }        // 浮叶只在静水浅湾
-    else if (kind === 0 || kind === 3) { if (depth < 0.6 || depth > 44) return; }
-    else if (depth < 1.2 || depth > 46) return;
     if (flyPts.some((p) => hypot(x - p[0], z - p[2]) < 4.5)) return;
-    const key = floor(x / 2.3) * 4096 + floor(z / 2.3); if (occ.has(key)) return;
-    occ.add(key);
-    sprout(x, y - 0.04, z, kind);
+    const key = floor(x / 1.5) * 4096 + floor(z / 1.5); if (pocc.has(key)) return;
+    pocc.add(key);
+    sprout(x, y - 0.15, z, kind);                               // 根部埋进淤泥，避免贴地悬浮
   };
   // hand-placed patches framing the viewpoints: x, z, kind
   rseed(6);
-  for (const p of [[...rel(0, 9, 4.6), 0], [...rel(0, 12.5, 5.8), 0], [...rel(0, 15, -5.5), 3], [...rel(0, 10, 2.6), 4], [...rel(0, 13, -2.5), 1],
+  for (const p of [[...rel(0, 9, 4.6), 0], [...rel(0, 12.5, 5.8), 0], [...rel(0, 15, -5.5), 3], [...rel(0, 13, -2.5), 1],
     [...rel(5, 7.5, 5.5), 1], [...rel(5, 10, -6.5), 2], [...rel(5, 13, 3.5), 0], [...rel(3, 8.5, -4.5), 1], [...rel(3, 12, 5), 2],
-    [...rel(2, 7, 5), 3], [...rel(2, 10.5, -6), 0], [...rel(2, 14, 2.5), 4], [...rel(4, 8, -5), 1], [...rel(4, 11, 6), 2],
+    [...rel(2, 7, 5), 3], [...rel(2, 10.5, -6), 0], [...rel(4, 8, -5), 1], [...rel(4, 11, 6), 2],
     [...rel(0, 11, 8), 0], [...rel(0, 16, 9), 0], [...rel(0, 20, 3), 0], [...rel(0, 18, -8), 0], [...rel(0, 22, -6), 2], [...rel(0, 24, 4), 1],
     [...rel(5, 9, 4), 0], [...rel(5, 14, -3), 2], [...rel(5, 17, 7), 0], [...rel(5, 20, -8), 1],
-    [-46, 52, 4], [63, -18, 5], [12, -58, 4], [-70, -42, 5], [24, 62, 0], [-6, 96, 3], [20, 96, 1], [-10, 70, 2]]) plantAt(p[0], p[1], p[2]);
+    [24, 62, 0], [-6, 96, 3], [20, 96, 1], [-10, 70, 2]]) plantAt(p[0], p[1], p[2]);
   // scattered into every corner
   rseed(8);
-  for (let i = 0; i < 26000 * CFG.ground; i++) {
+  for (let i = 0; i < 60000 * CFG.ground; i++) {
     const a = rnd() * TAU, r = sqrt(rnd()) * 172, x = cos(a) * r, z = sin(a) * r, u = rnd();
-    plantAt(x, z, u < 0.24 ? 0 : u < 0.44 ? 1 : u < 0.62 ? 2 : u < 0.78 ? 3 : u < 0.93 ? 4 : 5);
-  }
-  // 金鱼藻没有真正的根：一小部分整株悬浮在水层中间
-  rseed(9);
-  for (let i = 0; i < 90; i++) {
-    const a = rnd() * TAU, r = sqrt(rnd()) * 150, x = cos(a) * r, z = sin(a) * r;
-    const f = floorsAt(x, z); if (!f.length) continue;
-    const y0 = f[0], h = -y0 - 1.2; if (h < 3) continue;
-    sprout(x, y0 + rr(1.2, min(h, 7)), z, rnd() < 0.5 ? 1 : 2, 0.7);
+    plantAt(x, z, u < 0.28 ? 0 : u < 0.5 ? 1 : u < 0.74 ? 2 : 3);
   }
 
   // --- clusters of ribbon leaves on the ground

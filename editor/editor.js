@@ -56,7 +56,7 @@
     ],
     zones: { hot: clone(HOT), zs: clone(ZS), magenta: clone(MAGENTA), kelp: clone(KELPZ), gardens: clone(GARDENS) },
     spawns: { fish: clone(FISH_SCHOOLS), mantas: clone(MANTA_PATHS), jellies: clone(JELLY_SWARM) },
-    cfg: { kelp: 1, kelpSize: 1, ground: 1, props: 1, noise: 1, columns: 1, boulders: 1, debris: 1, reefCover: 0.5, reefHeight: 1, reefRing: 60 },
+    cfg: { kelp: 1, kelpSize: 1, ground: 1, props: 1, noise: 1, columns: 1, boulders: 1, debris: 1, reefCover: 0.5, reefHeight: 1, reefRing: 60, water: '#6fc8f3', pinkWater: '#c8d4fd', clarity: 1, lightPen: 1 },
   });
 
   const normalize = (d) => {
@@ -72,7 +72,7 @@
     for (const k of Object.keys(SPAWN_DEFS)) if (!Array.isArray(d.spawns[k])) d.spawns[k] = base.spawns[k];
     // hard-coded decor follows the authored content: an emptied map stays empty
     const decorated = d.terrain.mesas.length + d.terrain.arches.length + d.terrain.holes.length || d.objects.length ? 1 : 0;
-    d.cfg = Object.assign({ kelp: 1, kelpSize: 1, ground: 1, props: 1, noise: decorated, columns: decorated, boulders: decorated, debris: decorated, reefCover: 0.5, reefHeight: 1, reefRing: 60 }, d.cfg || {});
+    d.cfg = Object.assign({ kelp: 1, kelpSize: 1, ground: 1, props: 1, noise: decorated, columns: decorated, boulders: decorated, debris: decorated, reefCover: 0.5, reefHeight: 1, reefRing: 60, water: '#6fc8f3', pinkWater: '#c8d4fd', clarity: 1, lightPen: 1 }, d.cfg || {});
     return d;
   };
 
@@ -973,10 +973,10 @@
   }
 
   function syncCfg() {
-    for (const [id, key] of [['#cfgKelp', 'kelp'], ['#cfgKelpSize', 'kelpSize'], ['#cfgGround', 'ground'], ['#cfgProps', 'props'], ['#cfgReefCover', 'reefCover'], ['#cfgReefHeight', 'reefHeight'], ['#cfgReefRing', 'reefRing']]) $(id).value = data.cfg[key];
+    for (const [id, key] of [['#cfgKelp', 'kelp'], ['#cfgKelpSize', 'kelpSize'], ['#cfgGround', 'ground'], ['#cfgProps', 'props'], ['#cfgReefCover', 'reefCover'], ['#cfgReefHeight', 'reefHeight'], ['#cfgReefRing', 'reefRing'], ['#cfgWater', 'water'], ['#cfgPinkWater', 'pinkWater'], ['#cfgClarity', 'clarity'], ['#cfgLightPen', 'lightPen']]) $(id).value = data.cfg[key];
     for (const [id, key] of [['#cfgNoise', 'noise'], ['#cfgColumns', 'columns'], ['#cfgBoulders', 'boulders'], ['#cfgDebris', 'debris']]) $(id).checked = !!data.cfg[key];
   }
-  for (const [id, key] of [['#cfgKelp', 'kelp'], ['#cfgKelpSize', 'kelpSize'], ['#cfgGround', 'ground'], ['#cfgProps', 'props']]) {
+  for (const [id, key] of [['#cfgKelp', 'kelp'], ['#cfgKelpSize', 'kelpSize'], ['#cfgGround', 'ground'], ['#cfgProps', 'props'], ['#cfgClarity', 'clarity'], ['#cfgLightPen', 'lightPen']]) {
     $(id).addEventListener('input', (e) => { data.cfg[key] = +e.target.value; autosave(); });
   }
   for (const [id, key] of [['#cfgReefCover', 'reefCover'], ['#cfgReefHeight', 'reefHeight'], ['#cfgReefRing', 'reefRing']]) {
@@ -988,6 +988,9 @@
       autosave();
       if (key === 'noise') scheduleRecompute();
     });
+  }
+  for (const [id, key] of [['#cfgWater', 'water'], ['#cfgPinkWater', 'pinkWater']]) {
+    $(id).addEventListener('input', (e) => { data.cfg[key] = e.target.value; autosave(); });
   }
   syncCfg();
 

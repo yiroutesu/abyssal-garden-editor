@@ -17,6 +17,7 @@
   button.on { background:var(--acc); border-color:var(--acc); color:#06222a; }
   input[type=number], input[type=text], select { width:100%; background:#0a1a22; color:var(--ink); border:1px solid var(--line); border-radius:3px; padding:3px 5px; font:inherit; }
   input[type=range] { width:100%; accent-color:var(--acc); }
+  input[type=color] { width:100%; height:22px; padding:1px 2px; background:#0a1a22; border:1px solid var(--line); border-radius:3px; cursor:pointer; }
   main { flex:1; display:flex; min-height:0; }
   aside { background:var(--panel); overflow:auto; flex:0 0 auto; }
   #left { width:214px; border-right:1px solid var(--line); padding:10px; }
@@ -99,6 +100,13 @@
     <label class="chk"><input id="cfgColumns" type="checkbox">视野轮藻丛</label>
     <label class="chk"><input id="cfgBoulders" type="checkbox">浮动漂石</label>
     <label class="chk"><input id="cfgDebris" type="checkbox">地面碎石 / 卵石</label>
+
+    <h3>水体光照</h3>
+    <div class="row"><label>默认水色</label><input id="cfgWater" type="color"></div>
+    <div class="row"><label>粉色水色</label><input id="cfgPinkWater" type="color"></div>
+    <div class="row"><label>水体清澈度</label><input id="cfgClarity" type="range" min="0.2" max="3" step="0.05"></div>
+    <div class="row"><label>光穿透</label><input id="cfgLightPen" type="range" min="0.5" max="2.5" step="0.05"></div>
+    <div class="note">清澈度越高水越透明（减弱雾感与散射）；光穿透越高深水越亮。保存后重建 index.html 生效</div>
 
     <h3>图层</h3>
     <label class="chk"><input id="lyPrims" type="checkbox" checked>地形（台地 / 拱门 / 隧道 / 留空区）</label>
